@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Pharos Reaper | Terminal V3.0</title>
+    <style>
+        :root { --neon: #00ff9d; --neon-dim: rgba(0, 255, 157, 0.15); }
+        body { background: #010503; color: var(--neon); font-family: 'Courier New', monospace; margin: 0; overflow: hidden; height: 100vh; }
+        
+        .crt-overlay { position: fixed; inset: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), radial-gradient(rgba(0, 255, 157, 0.05), rgba(0, 0, 0, 0.3)); background-size: 100% 4px, 100% 100%; pointer-events: none; z-index: 1000; }
+        
+        #term { width: 100%; height: 100%; display: grid; grid-template-rows: 50px 1fr auto 40px; padding: 20px; box-sizing: border-box; gap: 10px; }
+        
+        header { border-bottom: 1px solid var(--neon); display: flex; justify-content: space-between; align-items: center; font-size: 12px; letter-spacing: 2px; }
+        .main-layout { display: grid; grid-template-columns: 1fr 350px; gap: 20px; overflow: hidden; }
+        
+        .monitor-core { 
+            border: 1px solid var(--neon-dim); 
+            background: rgba(0, 255, 157, 0.02); 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            position: relative;
+            /* background-image: url('logo.png'); */ /* Optional logo */
+        }
+        
+        .big-num { font-size: 64px; font-weight: bold; text-shadow: 0 0 20px var(--neon); margin: 10px 0; }
+        .level-tag { font-size: 14px; color: #fff; background: var(--neon-dim); padding: 5px 15px; border: 1px solid var(--neon); margin-top: 10px; }
+
+        .checker-module { border: 1px solid var(--neon); padding: 15px; background: rgba(0,0,0,0.9); position: relative; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+        input { flex: 1; background: transparent; border: 1px solid var(--neon-dim); color: var(--neon); padding: 10px; font-family: inherit; outline: none; min-width: 0; }
+        button { background: var(--neon); color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; font-family: inherit; white-space: nowrap; }
+        
+        #scan-res { font-size: 12px; line-height: 1.6; min-height: 250px; max-height: 400px; overflow-y: auto; padding: 5px; }
+        #scan-res::-webkit-scrollbar { width: 6px; }
+        #scan-res::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+        #scan-res::-webkit-scrollbar-thumb { background: var(--neon-dim); border-radius: 3px; }
+        
+        .success-header { color: #fff; margin-bottom: 15px; padding: 10px; background: rgba(0, 255, 157, 0.05); border-left: 3px solid var(--neon); }
+        .success-header strong { color: var(--neon); display: block; margin-bottom: 5px; }
+        
+        .activity-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--neon-dim); }
+        .act-item { font-size: 10px; text-transform: uppercase; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: rgba(0, 255, 157, 0.02); border: 1px solid var(--neon-dim); border-radius: 2px; }
+        .act-label { color: var(--neon); opacity: 1; font-size: 9px; font-weight: bold; text-shadow: 0 0 8px rgba(0, 255, 157, 0.6); letter-spacing: 0.5px; }
+        .act-val { color: #fff; font-weight: bold; font-size: 16px; text-align: center; }
+        
+        .data-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 15px; font-size: 11px; }
+        .data-table tr { transition: background 0.2s; }
+        .data-table tr:hover { background: rgba(0, 255, 157, 0.03); }
+        .data-table tr:not(:last-child) td { border-bottom: 1px solid var(--neon-dim); }
+        .data-table td { padding: 12px 15px; }
+        .data-table td:first-child { 
+            color: var(--neon); 
+            width: 50%; 
+            text-align: right; 
+            padding-right: 25px; 
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 11px;
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.7);
+            opacity: 1;
+        }
+        .data-table td:last-child { 
+            color: #fff; 
+            font-weight: bold; 
+            text-align: left;
+            font-size: 13px;
+            text-shadow: 0 0 5px rgba(0, 255, 157, 0.3);
+        }
+        
+        .info-section { margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--neon-dim); }
+        .info-row { display: grid; grid-template-columns: 140px 1fr; gap: 15px; margin: 8px 0; font-size: 11px; align-items: center; }
+        .info-label { color: var(--neon-dim); text-align: right; }
+        .info-value { color: #fff; font-weight: bold; text-align: left; word-break: break-word; }
+
+        #log { border: 1px solid var(--neon-dim); padding: 10px; font-size: 10px; overflow-y: hidden; }
+        .row { border-left: 2px solid var(--neon); padding-left: 8px; margin-bottom: 4px; animation: slideIn 0.2s ease-out; }
+        
+        @keyframes slideIn { from { transform: translateX(-10px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .highlight { color: #fff; text-shadow: 0 0 5px var(--neon); }
+        .blink { animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+        
+        footer { display: flex; justify-content: center; align-items: center; font-size: 10px; opacity: 0.7; }
+        footer a { color: var(--neon); text-decoration: none; transition: all 0.3s; }
+        footer a:hover { color: #fff; text-shadow: 0 0 10px var(--neon); opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="crt-overlay"></div>
+
+<div id="term">
+    <header>
+        <div>● SYSTEM: ONLINE</div>
+        <div id="blk-head">BLOCK: 000000</div>
+        <div id="timer-display">SINCE_LAST: 0s</div>
+    </header>
+
+    <div class="main-layout">
+        <div class="monitor-core">
+            <div style="font-size: 10px; letter-spacing: 3px; opacity: 0.7;">TOTAL_POINTS</div>
+            <div class="big-num" id="tx-count">0</div>
+            <div id="level-display" class="level-tag">RANK: WAITING_FOR_DATA</div>
+        </div>
+        <div id="log"></div>
+    </div>
+
+    <div class="checker-module">
+        <div class="input-group">
+            <input type="text" id="wallet-addr" placeholder="ENTER WALLET ADDRESS (0x...)">
+            <button onclick="runChecker()">INIT_SCAN</button>
+        </div>
+        <div id="scan-res">READY TO DECRYPT HUB DATABASE...</div>
+    </div>
+
+    <footer>
+        <a href="https://x.com/Igor02090725577" target="_blank" rel="noopener noreferrer">BLAZE REAPER</a>
+    </footer>
+</div>
+
+<script>
+    const RPC = 'https://atlantic.dplabs-internal.com';
+    const HUB_API = 'https://pharoshub.xyz/assets/api/check-wallet';
+    const LOCAL_PROXY = 'http://localhost:8080/proxy'; // Try 8080-8089 if 8080 is busy
+    
+    let lastBlock = 0;
+    let lastBlockTime = Date.now();
+
+    // Оновлення таймера блоків
+    setInterval(() => {
+        const sec = Math.floor((Date.now() - lastBlockTime) / 1000);
+        document.getElementById('timer-display').innerText = `SINCE_LAST: ${sec}s`;
+    }, 1000);
+
+    function addLog(msg) {
+        const div = document.createElement('div');
+        div.className = 'row';
+        div.innerText = `> ${msg}`;
+        const log = document.getElementById('log');
+        log.prepend(div);
+        if(log.children.length > 20) log.lastChild.remove();
+    }
+
+    async function runChecker() {
+        const addr = document.getElementById('wallet-addr').value.trim();
+        const resBox = document.getElementById('scan-res');
+        
+        if(!addr.startsWith('0x')) {
+            addLog("ERROR: INVALID_ADDRESS");
+            return;
+        }
+
+        resBox.innerHTML = "<span class='blink'>INJECTING INTO SECURE_NETWORK... ACCESSING DATABASE...</span>";
+        addLog(`REQUESTING_HUB_DATA: ${addr.substring(0,8)}...`);
+
+        try {
+            let response;
+            let data;
+            
+            // Always use local proxy server (with proxies from proxy.txt)
+            addLog("USING_PROXY_SERVER: CONNECTING_VIA_PROXIES...");
+            try {
+                response = await fetch(LOCAL_PROXY, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: HUB_API,
+                        body: { wallet_address: addr }
+                    })
+                });
+                
+                // Get response text (proxy always returns 200, but may contain error in JSON)
+                const proxyText = await response.text();
+                
+                // Parse JSON response
+                if (!proxyText || !proxyText.trim()) {
+                    throw new Error('Empty response from proxy');
+                }
+                
+                try {
+                    data = JSON.parse(proxyText);
+                    // Proxy server always returns JSON, even for errors
+                    if (data.success === false || data.error) {
+                        addLog("PROXY_RESPONSE: " + (data.message || data.error || 'ERROR'));
+                    } else {
+                        addLog("PROXY_SUCCESS: DATA_RECEIVED");
+                    }
+                } catch(parseError) {
+                    console.error('JSON parse error:', parseError);
+                    console.error('Response text:', proxyText.substring(0, 500));
+                    
+                    // Try to extract JSON from response
+                    const jsonMatch = proxyText.match(/\{[\s\S]*\}/);
+                    if (jsonMatch) {
+                        try {
+                            data = JSON.parse(jsonMatch[0]);
+                            addLog("PROXY_SUCCESS: DATA_RECEIVED (extracted)");
+                        } catch(e) {
+                            console.error('Failed to parse extracted JSON:', e);
+                            // Create error response
+                            data = {
+                                success: false,
+                                error: 'Invalid JSON format from proxy',
+                                message: 'Proxy server returned invalid JSON response'
+                            };
+                            addLog("PROXY_ERROR: INVALID_JSON_FORMAT");
+                        }
+                    } else {
+                        // No JSON found - create error response
+                        data = {
+                            success: false,
+                            error: 'No valid JSON in proxy response',
+                            message: `Proxy returned: ${proxyText.substring(0, 100)}...`
+                        };
+                        addLog("PROXY_ERROR: NO_JSON_IN_RESPONSE");
+                    }
+                }
+                
+                // Check for 403 Forbidden or proxy errors
+                if (data.error && data.error.includes('All proxies failed')) {
+                    addLog("PROXY_ERROR: ALL_PROXIES_FAILED");
+                } else if (data.code === 403 || data.code === '403' || 
+                          (data.message && data.message.toLowerCase().includes('forbidden'))) {
+                    data.success = false;
+                    data.address = null;
+                    addLog("PROXY_RESPONSE: 403_FORBIDDEN");
+                }
+            } catch (proxyError) {
+                addLog("PROXY_FAILED: " + proxyError.message);
+                throw proxyError;
+            }
+
+            // Helper function to format dates
+            const formatDate = (dateStr) => {
+                if (!dateStr) return 'N/A';
+                try {
+                    return new Date(dateStr).toLocaleDateString('ru-RU');
+                } catch(e) {
+                    return dateStr;
+                }
+            };
+            
+            // Check if we have valid data (either success flag or address field)
+            // Also check if total_points is a valid number (not undefined and not null)
+            const hasValidData = data.success === true || 
+                                 (data.address && data.address.length > 0) || 
+                                 (data.total_points !== undefined && data.total_points !== null);
+            
+            if(hasValidData) {
+                console.log('API Response (success):', data);
+                
+                document.getElementById('tx-count').innerText = data.total_points || 0;
+                document.getElementById('level-display').innerText = `LEVEL: ${data.current_level || 0} → ${data.next_level || 'MAX'}`;
+                
+                resBox.innerHTML = `
+                    <div class="success-header">
+                        <strong>SUCCESS: DATA_FETCHED</strong>
+                        LEVEL: ${data.current_level} → ${data.next_level || 'MAX'} | JOINED: ${formatDate(data.member_since)}
+                    </div>
+                    <div class="activity-grid">
+                        <div class="act-item">
+                            <span class="act-label">AQUA_EARN</span>
+                            <span class="act-val">${data.aquaflux_earn || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">AQUA_STRUCT</span>
+                            <span class="act-val">${data.aquaflux_structure || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">FARO_SWAPS</span>
+                            <span class="act-val">${data.faroswap_swaps || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">FARO_LP</span>
+                            <span class="act-val">${data.faroswap_lp || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">BITV</span>
+                            <span class="act-val">${data.bitverse || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">BITV_LP</span>
+                            <span class="act-val">${data.bitverse_lp || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">BITV_SWAP</span>
+                            <span class="act-val">${data.bitverse_swap || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">ASSET</span>
+                            <span class="act-val">${data.asseto || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">ZENITH</span>
+                            <span class="act-val">${data.zenith || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">TOPNOD</span>
+                            <span class="act-val">${data.topnod || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">ATLANTIC</span>
+                            <span class="act-val">${data.atlantic_onchain || 0}</span>
+                        </div>
+                        <div class="act-item">
+                            <span class="act-label">GRANDLINE</span>
+                            <span class="act-val">${data.grandline || 0}</span>
+                        </div>
+                    </div>
+                    <div class="info-section">
+                        <table class="data-table">
+                            <tr>
+                                <td>TOTAL POINTS</td>
+                                <td>${data.total_points || 0}</td>
+                            </tr>
+                            <tr>
+                                <td>POINTS NEEDED</td>
+                                <td>${data.points_needed || 0}</td>
+                            </tr>
+                            <tr>
+                                <td>CURRENT LEVEL</td>
+                                <td>${data.current_level || 0}</td>
+                            </tr>
+                            <tr>
+                                <td>NEXT LEVEL</td>
+                                <td>${data.next_level || 'MAX'}</td>
+                            </tr>
+                            <tr>
+                                <td>MEMBER SINCE</td>
+                                <td>${formatDate(data.member_since)}</td>
+                            </tr>
+                        </table>
+                    </div>
+                `;
+                addLog(`HUB_SYNC_COMPLETE: ${data.total_points} POINTS FOUND`);
+            } else {
+                console.log('API Response (no success):', data);
+                
+                // Check for 403 or address not found
+                const is403 = data.code === 403 || data.code === '403' || 
+                             (data.message && data.message.toLowerCase().includes('forbidden'));
+                
+                if(is403 || !data.address) {
+                    resBox.innerHTML = "<span style='color:red'>HUB_REPLY: ADDRESS_NOT_INDEXED</span>";
+                    addLog("ADDRESS_NOT_FOUND_IN_DATABASE");
+                } else {
+                    // Show error message if available
+                    const errorMsg = data.error || data.message || 'Unknown error';
+                    const errorStr = typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg);
+                    if (!errorStr.toLowerCase().includes('forbidden') && !errorStr.includes('403')) {
+                        resBox.innerHTML = `<span style='color:red'>ERROR: ${errorStr}</span>`;
+                    } else {
+                        resBox.innerHTML = "<span style='color:red'>HUB_REPLY: ADDRESS_NOT_INDEXED</span>";
+                    }
+                    addLog("ADDRESS_NOT_FOUND_IN_DATABASE");
+                }
+            }
+        } catch(e) {
+            const errorMsg = e.message || (typeof e === 'string' ? e : JSON.stringify(e));
+            resBox.innerHTML = `
+                <span style='color:#ff4444'>HUB_ACCESS_DENIED: ${errorMsg}</span><br>
+                <span style='color:#888; font-size:10px'>API may require CORS configuration or server-side proxy</span>
+            `;
+            addLog(`CONNECTION_FAILED: ${errorMsg}`);
+            console.error('Fetch error:', e);
+        }
+    }
+
+    async function syncNetwork() {
+        try {
+            const resp = await fetch(RPC, {
+                method:'POST',
+                body: JSON.stringify({jsonrpc:"2.0", method:"eth_getBlockByNumber", params:["latest", false], id:1}),
+                headers:{'Content-Type':'application/json'}
+            });
+            const data = await resp.json();
+            if(data.result) {
+                const bNum = parseInt(data.result.number, 16);
+                if(bNum !== lastBlock) {
+                    lastBlock = bNum;
+                    lastBlockTime = Date.now();
+                    document.getElementById('blk-head').innerText = `BLOCK: ${bNum}`;
+                    addLog(`NETWORK_UPDATE: NEW_BLOCK #${bNum} DETECTED`);
+                }
+            }
+        } catch(e) {}
+    }
+
+    setInterval(syncNetwork, 5000);
+    syncNetwork();
+    addLog("REAPER_TERMINAL_V3.0_INITIALIZED");
+    addLog("WAITING_FOR_OPERATOR_INPUT...");
+</script>
+</body>
+</html>
